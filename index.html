@@ -4,13 +4,20 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#040914">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="JARVIS">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png" type="image/png">
 <title>J.A.R.V.I.S.</title>
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;600&display=swap" rel="stylesheet">
 <style>
 :root{--c:#3de8ff;--b:#2b7bff;--p:#0a1830;--t:#e6f6ff;color-scheme:dark}
 *{box-sizing:border-box;font-family:'Chakra Petch',system-ui,sans-serif}
-html{background:#040914;color:var(--t)}
-body{margin:0;display:flex;flex-direction:column;height:100vh;height:100dvh;padding:env(safe-area-inset-top) 10px env(safe-area-inset-bottom)}
+html{background:#040914;color:var(--t);overscroll-behavior:none}
+body{margin:0;display:flex;flex-direction:column;height:100vh;height:100dvh;overflow:hidden;padding:env(safe-area-inset-top) 10px env(safe-area-inset-bottom)}
+button,input,select{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 h1{margin:6px 0;text-align:center;font-size:18px;letter-spacing:6px;color:var(--c)}
 button,select,input{font-size:16px;color:var(--t);background:var(--p);border:1px solid #1d4d80;border-radius:8px;padding:9px 4px}
 button.on{background:var(--c);color:#02121f}
@@ -70,7 +77,7 @@ let log=load('log',[]),facts=load('facts',[]),ai=load('ai','ChatGPT');
 let models=[],voice=true,compare=false,busy=false,rec=null;
 
 function options(name){
-  const ids=models.map(m=>m.id).filter(id=>AI[name].test(id)&&!/:|image|audio|tts|embed|realtime|transcri|video|imagine|moderation|oss|gemma/i.test(id));
+  const ids=models.map(m=>typeof m==='string'?m:m?.id).filter(id=>typeof id==='string'&&AI[name].test(id)&&!/:|image|audio|tts|embed|realtime|transcri|video|imagine|moderation|oss|gemma/i.test(id));
   return [...new Set(ids)].sort((a,b)=>CHEAP.test(b)-CHEAP.test(a)||b.localeCompare(a,undefined,{numeric:true}));
 }
 function pick(name){const o=options(name),s=load('m-'+name,'');return o.includes(s)?s:o[0]}
@@ -183,10 +190,21 @@ $('wipe').onclick=()=>{if(confirm('Delete all chat history?')){log=[];save('log'
 
 log.forEach(bubble);
 draw();
-if(window.puter){
+async function initializePuter(){
+  if(!window.puter)return status('Could not reach Puter. Check your internet and reload.');
   if(puter.auth.isSignedIn())$('login').textContent='Signed in';
-  puter.ai.listModels().then(list=>{models=list;draw()}).catch(()=>status('Could not load the AI models. Reload the page.'));
-}else status('Could not reach Puter. Check your internet and reload.');
+  try{
+    const list=await puter.ai.listModels();
+    models=Array.isArray(list)?list:Object.values(list||{});
+    draw();
+  }catch{
+    status('Could not load the AI models. Reload the page.');
+  }
+}
+initializePuter();
+if('serviceWorker' in navigator && location.protocol==='https:'){
+  navigator.serviceWorker.register('./sw.js').catch(()=>{});
+}
 </script>
 </body>
 </html>
